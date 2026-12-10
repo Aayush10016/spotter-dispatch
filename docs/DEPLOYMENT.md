@@ -39,3 +39,5 @@ No database migrations are required because the application does not persist tri
 - Confirm a real route query returns weather and that there are no placeholder map tiles.
 - Confirm a keyboard user can choose a city, submit a trip, change route and use the timeline.
 - Record the public URL and commit SHA used for the submission. Never invent a deployment URL or claim CI/deployment success without checking it.
+
+For this release, GitHub auto-deployment connection was not available in the Vercel account. CLI deployments work; use the authenticated CLI command above for updates, or enable the Vercel GitHub integration for this repository in the account dashboard.

@@ -66,7 +66,8 @@ function Corridor({points, hour, visible}) {
 export default function RouteMap({data,selected,setSelected,hour,heat}) {
   const route=data?.routes.find(r => r.id === selected);
   return <MapContainer center={[40.8,-88]} zoom={6} zoomControl={true} preferCanvas={true} className="map" aria-label="Interactive route and weather map">
-    <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"/>
+    <TileLayer attribution='Esri, HERE, Garmin, &copy; OpenStreetMap contributors, and the GIS user community' url="https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}" maxNativeZoom={16} maxZoom={18}/>
+    <TileLayer url="https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}" maxNativeZoom={16} maxZoom={18}/>
     <MapFit data={data}/><Corridor points={data?.corridor} hour={hour} visible={heat}/>
     {data?.routes.filter(r => r.id !== selected).map(r => <Polyline key={r.id} positions={r.geometry.coordinates.map(([lon,lat]) => [lat,lon])} pathOptions={{color:'#77889c',weight:4,opacity:.65}} eventHandlers={{click:() => setSelected(r.id)}}><Popup>{r.name} · {duration(r.duration_seconds)}</Popup></Polyline>)}
     {route && <>
