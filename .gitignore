@@ -1,0 +1,13 @@
+node_modules/
+dist/
+staticfiles/
+__pycache__/
+*.pyc
+.pytest_cache/
+.env
+.venv/
+*.sqlite3
+.vercel/
+.env.*
+
+.vercel

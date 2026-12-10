@@ -1,0 +1,13 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "services": {
+    "dispatch": {
+      "root": ".",
+      "framework": "django",
+      "entrypoint": "wsgi:application",
+      "buildCommand": "npm ci --prefix frontend && npm run build --prefix frontend",
+      "functions": {"wsgi.py": {"maxDuration": 300}}
+    }
+  },
+  "rewrites": [{"source":"/(.*)","destination":{"service":"dispatch"}}]
+}
