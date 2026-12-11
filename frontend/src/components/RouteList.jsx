@@ -6,9 +6,18 @@ export default function RouteList({
   data,
   selected,
   stale,
+  load,
   onSelectRoute,
   onViewCheckpoints,
 }) {
+  const numericLoad = Number(load);
+  const loadRuleHint =
+    numericLoad > 40000
+      ? 'Heavy load (>40,000 lb): ≥35 mph wind → Severe · ≥45 mph → No Travel'
+      : numericLoad > 30000
+      ? 'Medium-heavy load (>30,000 lb): ≥45 mph wind → No Travel'
+      : '';
+
   return (
     <section className="route-options" aria-live="polite">
       <div className="section-label">
@@ -16,6 +25,7 @@ export default function RouteList({
         <span>{data ? `${data.routes.length} options` : 'Awaiting analysis'}</span>
       </div>
 
+      {loadRuleHint && <p className="load-rule-badge">{loadRuleHint}</p>}
       {stale && <p className="notice">Trip changed. Refresh to update routes and risk calculations.</p>}
 
       {!data ? (

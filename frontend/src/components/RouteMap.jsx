@@ -1,9 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import L from 'leaflet';
 import { MapContainer, TileLayer, Polyline, CircleMarker, Popup, Tooltip, useMap, useMapEvents } from 'react-leaflet';
-import { riskColor, blendMetricColor, duration, voronoiSegments, dateTime, metricLevel } from '../format';
+import { riskColor, riskTextColor, blendMetricColor, duration, voronoiSegments, dateTime, metricLevel } from '../format';
 
-function MapFit({ data }) {
+function MapFit({ data, fitSignal }) {
   const map = useMap();
   useEffect(() => {
     if (data?.routes?.length) {
@@ -12,7 +12,7 @@ function MapFit({ data }) {
         { padding: [48, 48], maxZoom: 10 }
       );
     }
-  }, [data, map]);
+  }, [data, fitSignal, map]);
   return null;
 }
 
@@ -33,11 +33,18 @@ function ResizeWatcher() {
   useEffect(() => {
     const container = map.getContainer();
     if (!container || typeof ResizeObserver === 'undefined') return;
+    let raf;
     const ro = new ResizeObserver(() => {
-      map.invalidateSize({ pan: false });
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        map.invalidateSize({ animate: false, pan: false });
+      });
     });
     ro.observe(container);
-    return () => ro.disconnect();
+    return () => {
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+    };
   }, [map]);
   return null;
 }
@@ -281,6 +288,8 @@ export default function RouteMap({
   hour,
   heat,
   metric,
+  theme,
+  fitSignal,
   activeCheckpoint,
   onSelectCheckpoint,
   onProbe,
@@ -309,6 +318,10 @@ export default function RouteMap({
     return indexed.sort((a, b) => a.priority - b.priority || a.index - b.index);
   }, [route]);
 
+  const isDark = theme === 'dark';
+  const tileBase = isDark ? 'World_Dark_Gray_Base' : 'World_Light_Gray_Base';
+  const tileRef = isDark ? 'World_Dark_Gray_Reference' : 'World_Light_Gray_Reference';
+
   const cpStyle = (cp, i, total) => {
     const isTerminal = i === 0 || i === total - 1;
     const lvl = cp.risk.level;
@@ -322,7 +335,7 @@ export default function RouteMap({
 
     return {
       radius: isSelected ? radius + 3 : radius,
-      color: isSelected ? '#152530' : 'white',
+      color: isSelected ? (isDark ? '#e6edf3' : '#152530') : isDark ? '#0e161e' : 'white',
       weight: isSelected ? 3 : escalated || isTerminal ? 2 : zoom <= 6 ? 0.6 : 1.2,
       fillColor: riskColor(lvl),
       fillOpacity: escalated || isTerminal || zoom >= 7 ? 1 : 0.9,
@@ -332,17 +345,19 @@ export default function RouteMap({
   return (
     <MapContainer center={[40.8, -88]} zoom={6} zoomControl={true} preferCanvas={true} className="map" aria-label="Interactive route and weather map">
       <TileLayer
+        key={`base-${theme}`}
         attribution="Esri, HERE, Garmin, &copy; OpenStreetMap contributors, and the GIS user community"
-        url="https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}"
+        url={`https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/${tileBase}/MapServer/tile/{z}/{y}/{x}`}
         maxNativeZoom={16}
         maxZoom={18}
       />
       <TileLayer
-        url="https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}"
+        key={`ref-${theme}`}
+        url={`https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/${tileRef}/MapServer/tile/{z}/{y}/{x}`}
         maxNativeZoom={16}
         maxZoom={18}
       />
-      <MapFit data={data} />
+      <MapFit data={data} fitSignal={fitSignal} />
       <RouteSwitchCleanup selected={selected} data={data} markerRefs={markerRefs} />
       <ResizeWatcher />
       <ZoomWatcher onZoom={setZoom} />
@@ -354,7 +369,7 @@ export default function RouteMap({
         <Polyline
           key={r.id}
           positions={r.geometry.coordinates.map(([lon, lat]) => [lat, lon])}
-          pathOptions={{ color: '#6b7d91', weight: 4.5, opacity: 0.65 }}
+          pathOptions={{ color: isDark ? '#708499' : '#6b7d91', weight: 4.5, opacity: isDark ? 0.55 : 0.65 }}
           eventHandlers={{ click: () => setSelected(r.id) }}
         >
           <Tooltip sticky>
@@ -367,7 +382,7 @@ export default function RouteMap({
         <React.Fragment key={`active-route-${route.id}`}>
           <Polyline
             positions={route.geometry.coordinates.map(([lon, lat]) => [lat, lon])}
-            pathOptions={{ color: 'white', weight: 8.5, opacity: 0.92 }}
+            pathOptions={{ color: isDark ? '#0e161e' : 'white', weight: 8.5, opacity: 0.92 }}
           />
           {segments.map((seg, i) => (
             <Polyline
@@ -400,15 +415,15 @@ export default function RouteMap({
                 }}
               >
                 <Tooltip direction="top" offset={[0, -6]}>
-                  <strong>{label}</strong> ({p.mile.toFixed(1)} mi) · <span style={{ color: riskColor(p.risk.level), fontWeight: 700 }}>{p.risk.label}</span>
+                  <strong>{label}</strong> ({p.mile.toFixed(1)} mi) · <span style={{ color: riskTextColor(p.risk.level, theme), fontWeight: 700 }}>{p.risk.label}</span>
                   <br />
                   ETA {dateTime(p.eta)}
                   {p.weather ? ` · Wind ${p.weather.wind.toFixed(1)} mph` : ''}
                 </Tooltip>
-                <Popup autoPanPaddingTopLeft={[20, 115]} autoPanPaddingBottomRight={[20, 165]}>
+                <Popup autoPanPaddingTopLeft={[24, 190]} autoPanPaddingBottomRight={[24, 175]}>
                   <strong>{label} · {p.mile.toFixed(1)} mi</strong>
                   <p>ETA {dateTime(p.eta)}</p>
-                  <b style={{ color: riskColor(p.risk.level) }}>{p.risk.label}</b>
+                  <b style={{ color: riskTextColor(p.risk.level, theme) }}>{p.risk.label}</b>
                   {p.weather ? (
                     <p>
                       Wind {p.weather.wind.toFixed(1)} mph<br />

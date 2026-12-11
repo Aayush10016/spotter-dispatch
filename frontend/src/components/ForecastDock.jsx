@@ -1,5 +1,5 @@
 import React from 'react';
-import { labels, riskColor, dateTime, HEATMAP_METRICS } from '../format';
+import { labels, riskTextColor, dateTime, HEATMAP_METRICS } from '../format';
 
 /** Map bottom legend, 0-48h corridor forecast slider, and inline hover probe. */
 export default function ForecastDock({
@@ -8,6 +8,7 @@ export default function ForecastDock({
   playing,
   heat,
   metric,
+  theme,
   probe,
   onChangeHour,
   onTogglePlay,
@@ -45,14 +46,37 @@ export default function ForecastDock({
           </div>
 
           <div className="timeline-controls">
-            <button
-              type="button"
-              disabled={!data}
-              onClick={onTogglePlay}
-              aria-label={playing ? 'Pause forecast playback' : 'Play forecast playback'}
-            >
-              {playing ? 'Ⅱ' : '▶'}
-            </button>
+            <div className="playback-btns">
+              <button
+                type="button"
+                className="step-btn"
+                disabled={!data || hour <= 0}
+                onClick={() => onChangeHour(Math.max(0, hour - 1))}
+                aria-label="Previous forecast hour"
+                title="Previous hour"
+              >
+                ‹
+              </button>
+              <button
+                type="button"
+                className="play-btn"
+                disabled={!data}
+                onClick={onTogglePlay}
+                aria-label={playing ? 'Pause forecast playback' : 'Play forecast playback'}
+              >
+                {playing ? 'Ⅱ' : '▶'}
+              </button>
+              <button
+                type="button"
+                className="step-btn"
+                disabled={!data || hour >= 48}
+                onClick={() => onChangeHour(Math.min(48, hour + 1))}
+                aria-label="Next forecast hour"
+                title="Next hour"
+              >
+                ›
+              </button>
+            </div>
             <div className="slider-wrap">
               <input
                 disabled={!data}
@@ -81,7 +105,7 @@ export default function ForecastDock({
                 {probe.wind != null ? `Wind ${probe.wind.toFixed(1)} mph` : 'Wind —'} ·{' '}
                 {probe.rain != null ? `Rain ${probe.rain.toFixed(2)} in/hr` : 'Rain —'} ·{' '}
                 {probe.snow != null ? `Snow ${probe.snow.toFixed(2)} in/hr` : 'Snow —'} ·{' '}
-                <b style={{ color: riskColor(probe.riskLevel) }}>
+                <b style={{ color: riskTextColor(probe.riskLevel, theme) }}>
                   {probe.riskLevel != null ? labels[probe.riskLevel] : 'Unknown'}
                 </b>
               </span>

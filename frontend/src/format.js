@@ -1,6 +1,9 @@
 export const labels = ['Low', 'Moderate', 'High', 'Severe', 'No Travel'];
 export const colors = ['#25816c', '#c18c25', '#dd7337', '#c34549', '#762b49'];
+export const darkTextColors = ['#3fc49a', '#eab33a', '#f28b50', '#f0686d', '#e574a4'];
 export const riskColor = level => level == null ? '#798593' : colors[level];
+export const riskTextColor = (level, theme = 'light') =>
+  level == null ? (theme === 'dark' ? '#9aa8b8' : '#657481') : theme === 'dark' ? darkTextColors[level] : colors[level];
 
 export const HEATMAP_METRICS = {
   risk: {

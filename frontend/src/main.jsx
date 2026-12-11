@@ -44,7 +44,19 @@ function shortTimezoneLabel() {
   );
 }
 
+function initialTheme() {
+  try {
+    const saved = window.localStorage.getItem('spotter-theme');
+    if (saved === 'light' || saved === 'dark') return saved;
+    if (window.matchMedia?.('(prefers-color-scheme: dark)').matches) return 'dark';
+  } catch {
+    // Ignore storage access errors in restricted environments
+  }
+  return 'light';
+}
+
 function App() {
+  const [theme, setTheme] = useState(initialTheme);
   const [origin, setOrigin] = useState(PRESETS[0].origin);
   const [destination, setDestination] = useState(PRESETS[0].destination);
   const [departure, setDeparture] = useState(localInput(new Date(Date.now() + 3600000)));
@@ -63,6 +75,7 @@ function App() {
   const [rules, setRules] = useState(false);
   const [activeCheckpoint, setActiveCheckpoint] = useState(null);
   const [logFilter, setLogFilter] = useState('all');
+  const [fitSignal, setFitSignal] = useState(0);
 
   const requestRef = useRef();
   const originRef = useRef();
@@ -74,6 +87,15 @@ function App() {
   const fingerprint = JSON.stringify({ origin, destination, departure, load, interval });
   const [lastFingerprint, setLastFingerprint] = useState('');
   const stale = Boolean(data && fingerprint !== lastFingerprint);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    try {
+      window.localStorage.setItem('spotter-theme', theme);
+    } catch {
+      // Ignore storage access errors
+    }
+  }, [theme]);
 
   useEffect(() => {
     api('/api/health/').catch(() => {});
@@ -202,6 +224,7 @@ function App() {
   const current = data?.routes.find(r => r.id === selected);
   const fullTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const scrollToLog = () => detailsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const scrollToMap = () => mapSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
   return (
     <div className="app">
@@ -210,10 +233,10 @@ function App() {
           <span className="brand-symbol">s<span>›</span></span>
           <b>spotter</b>
           <span className="divider" />
-          dispatch
+          <span className="brand-sub">dispatch</span>
         </a>
         <div className="header-right">
-          <span>Weather-aware truck routing</span>
+          <span className="live-pill"><i>●</i> OSRM + Open-Meteo</span>
           {data && (
             <button type="button" className="text-button" onClick={scrollToLog}>
               Checkpoint log ({current?.checkpoints.length ?? 0})
@@ -221,6 +244,17 @@ function App() {
           )}
           <button type="button" className="text-button" onClick={() => setRules(true)}>
             Risk rules
+          </button>
+          <button
+            type="button"
+            className="theme-toggle"
+            onClick={() => setTheme(t => (t === 'dark' ? 'light' : 'dark'))}
+            aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            aria-pressed={theme === 'dark'}
+            title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+          >
+            <span>{theme === 'dark' ? '☀' : '☾'}</span>
+            <span className="theme-label">{theme === 'dark' ? 'Light' : 'Dark'}</span>
           </button>
         </div>
       </header>
@@ -243,11 +277,22 @@ function App() {
               </div>
 
               <div className="presets" aria-label="Sample routes">
-                {PRESETS.map(p => (
-                  <button key={p.label} type="button" className="preset-chip" disabled={busy} onClick={() => applyPreset(p)}>
-                    {p.label}
-                  </button>
-                ))}
+                {PRESETS.map(p => {
+                  const activePreset =
+                    origin?.name === p.origin.name &&
+                    destination?.name === p.destination.name;
+                  return (
+                    <button
+                      key={p.label}
+                      type="button"
+                      className={`preset-chip ${activePreset ? 'active' : ''}`}
+                      disabled={busy}
+                      onClick={() => applyPreset(p)}
+                    >
+                      {p.label}
+                    </button>
+                  );
+                })}
               </div>
 
               <form onSubmit={submit} noValidate>
@@ -357,6 +402,7 @@ function App() {
             data={data}
             selected={selected}
             stale={stale}
+            load={load}
             onSelectRoute={selectRoute}
             onViewCheckpoints={scrollToLog}
           />
@@ -372,6 +418,8 @@ function App() {
             hour={hour}
             heat={heat}
             metric={metric}
+            theme={theme}
+            fitSignal={fitSignal}
             activeCheckpoint={activeCheckpoint}
             onSelectCheckpoint={setActiveCheckpoint}
             onProbe={setProbe}
@@ -394,10 +442,22 @@ function App() {
           </div>
 
           <div className="map-tools">
-            <label className="heat-toggle">
-              <input type="checkbox" checked={heat} onChange={e => setHeat(e.target.checked)} />
-              Corridor weather
-            </label>
+            <div className="map-tools-row">
+              <label className="heat-toggle">
+                <input type="checkbox" checked={heat} onChange={e => setHeat(e.target.checked)} />
+                Corridor weather
+              </label>
+              {data && (
+                <button
+                  type="button"
+                  className="fit-btn"
+                  onClick={() => setFitSignal(s => s + 1)}
+                  title="Reset map zoom to show all routes"
+                >
+                  ⌖ Fit routes
+                </button>
+              )}
+            </div>
             {heat && (
               <div className="metric-pills" role="group" aria-label="Heatmap metric">
                 {Object.entries(HEATMAP_METRICS).map(([key, def]) => (
@@ -429,6 +489,7 @@ function App() {
             playing={playing}
             heat={heat}
             metric={metric}
+            theme={theme}
             probe={probe}
             onChangeHour={nextHour => {
               setHour(nextHour);
@@ -447,10 +508,12 @@ function App() {
           ref={detailsRef}
           data={data}
           route={current}
+          theme={theme}
           filter={logFilter}
           onChangeFilter={setLogFilter}
           activeCheckpoint={activeCheckpoint}
           rowRefs={rowRefs}
+          onBackToMap={scrollToMap}
           onSelectRow={index => {
             setActiveCheckpoint({ index, fromMap: false });
             mapSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });

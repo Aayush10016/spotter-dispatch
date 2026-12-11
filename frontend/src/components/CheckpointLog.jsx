@@ -1,9 +1,9 @@
 import React, { forwardRef, useMemo } from 'react';
-import { riskColor, dateTime } from '../format';
+import { riskTextColor, dateTime } from '../format';
 
 /** Filterable checkpoint log synchronized with map markers. */
 const CheckpointLog = forwardRef(function CheckpointLog(
-  { data, route, filter, onChangeFilter, activeCheckpoint, rowRefs, onSelectRow },
+  { data, route, theme, filter, onChangeFilter, activeCheckpoint, rowRefs, onSelectRow, onBackToMap },
   ref
 ) {
   const filteredCheckpoints = useMemo(() => {
@@ -18,8 +18,23 @@ const CheckpointLog = forwardRef(function CheckpointLog(
       });
   }, [route, filter]);
 
-  const moderateCount = route.checkpoints.filter(c => c.risk.level == null || c.risk.level >= 1).length;
-  const severeCount = route.checkpoints.filter(c => c.risk.level == null || c.risk.level >= 3).length;
+  const stats = useMemo(() => {
+    let peakWind = 0;
+    let peakRain = 0;
+    let peakSnow = 0;
+    let moderateCount = 0;
+    let severeCount = 0;
+    for (const c of route.checkpoints) {
+      if (c.weather) {
+        peakWind = Math.max(peakWind, c.weather.wind ?? 0);
+        peakRain = Math.max(peakRain, c.weather.rain ?? 0);
+        peakSnow = Math.max(peakSnow, c.weather.snow ?? 0);
+      }
+      if (c.risk.level == null || c.risk.level >= 1) moderateCount += 1;
+      if (c.risk.level == null || c.risk.level >= 3) severeCount += 1;
+    }
+    return { peakWind, peakRain, peakSnow, moderateCount, severeCount };
+  }, [route]);
 
   return (
     <section className="details" ref={ref}>
@@ -34,13 +49,35 @@ const CheckpointLog = forwardRef(function CheckpointLog(
               All ({route.checkpoints.length})
             </button>
             <button type="button" className={filter === 'moderate' ? 'active' : ''} onClick={() => onChangeFilter('moderate')}>
-              Moderate+ ({moderateCount})
+              Moderate+ ({stats.moderateCount})
             </button>
             <button type="button" className={filter === 'severe' ? 'active' : ''} onClick={() => onChangeFilter('severe')}>
-              Severe / No Travel ({severeCount})
+              Severe / No Travel ({stats.severeCount})
             </button>
           </div>
-          <span className="details-meta">Analysis {dateTime(data.generated_at)} · Browser timezone</span>
+          <span className="details-meta">Analysis {dateTime(data.generated_at)}</span>
+          <button type="button" className="link-chip" onClick={onBackToMap}>
+            ↑ Back to map
+          </button>
+        </div>
+      </div>
+
+      <div className="kpi-strip">
+        <div className="kpi-card">
+          <span>Peak Wind</span>
+          <strong>{stats.peakWind.toFixed(1)} mph</strong>
+        </div>
+        <div className="kpi-card">
+          <span>Max Rain</span>
+          <strong>{stats.peakRain.toFixed(2)} in/hr</strong>
+        </div>
+        <div className="kpi-card">
+          <span>Max Snow</span>
+          <strong>{stats.peakSnow.toFixed(2)} in/hr</strong>
+        </div>
+        <div className="kpi-card">
+          <span>Escalated Points</span>
+          <strong>{stats.moderateCount} / {route.checkpoints.length}</strong>
         </div>
       </div>
 
@@ -85,7 +122,7 @@ const CheckpointLog = forwardRef(function CheckpointLog(
                     <td data-label="Rain">{p.weather ? `${p.weather.rain.toFixed(2)} in/hr` : '—'}</td>
                     <td data-label="Snow">{p.weather ? `${p.weather.snow.toFixed(2)} in/hr` : '—'}</td>
                     <td data-label="Risk & reason" className="reason-cell">
-                      <b style={{ color: riskColor(p.risk.level) }}>{p.risk.label}</b>
+                      <b style={{ color: riskTextColor(p.risk.level, theme) }}>{p.risk.label}</b>
                       <small>{p.risk.reasons.join('; ')}</small>
                     </td>
                   </tr>

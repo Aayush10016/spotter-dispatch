@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {duration,segmentPositions,voronoiSegments,riskColor,blendRiskColor,metricLevel,localInput} from './format';
+import {duration,segmentPositions,voronoiSegments,riskColor,riskTextColor,blendRiskColor,metricLevel,localInput} from './format';
 describe('dispatch presentation',() => {
   it('rounds duration before splitting hours',() => {expect(duration(3599)).toBe('1h 00m');expect(duration(7380)).toBe('2h 03m');});
   it('keeps road vertices between interpolated checkpoints',() => {
@@ -19,7 +19,7 @@ describe('dispatch presentation',() => {
     expect(metricLevel('rain',pt,0)).toBe(3);
     expect(metricLevel('snow',pt,0)).toBe(3);
   });
-  it('never colors unavailable forecasts low risk',() => {expect(riskColor(null)).toBe('#798593');expect(riskColor(0)).toBe('#25816c');});
+  it('never colors unavailable forecasts low risk',() => {expect(riskColor(null)).toBe('#798593');expect(riskColor(0)).toBe('#25816c');expect(riskTextColor(4,'dark')).toBe('#e574a4');});
   it('interpolates known hourly colors and preserves missing-data color',() => {expect(blendRiskColor(0,3,0)).toBe(riskColor(0));expect(blendRiskColor(0,3,1)).toBe(riskColor(3));expect(blendRiskColor(null,0,.5)).toBe(riskColor(null));});
   it('produces a local date-time input',() => {expect(localInput(new Date(2026,11,10,12,30))).toBe('2026-12-10T12:30');});
 });
