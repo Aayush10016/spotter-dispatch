@@ -16,26 +16,42 @@ def classify(wind, rain, snow, load):
     reasons = []
     if wind >= 45 and load > 30000:
         w = 4
-        reasons.append('Wind ≥45 mph with load >30,000 lb')
+        reasons.append(f'Wind {wind:.1f} mph (≥45 mph with load >30,000 lb)')
     elif wind >= 35 and load > 40000:
         w = max(w, 3)
-        reasons.append('Wind ≥35 mph with load >40,000 lb')
+        reasons.append(f'Wind {wind:.1f} mph (≥35 mph with load >40,000 lb)')
     level = max(w, r, s)
-    for category, value, unit, severity in [('Wind', wind, 'mph', w), ('Rain', rain, 'in/hr', r), ('Snow', snow, 'in/hr', s)]:
+    for category, value, unit, severity, fmt in [
+        ('Wind', wind, 'mph', w, '.1f'),
+        ('Rain', rain, 'in/hr', r, '.2f'),
+        ('Snow', snow, 'in/hr', s, '.2f'),
+    ]:
         if severity == level and severity > 0:
-            reasons.append(f'{category} {value:.2f} {unit}')
+            if category == 'Wind' and reasons:
+                continue
+            reasons.append(f'{category} {value:{fmt}} {unit}')
     return {'level': level, 'label': LEVELS[level], 'reasons': reasons or ['Below all risk thresholds']}
 
 def summarize(checkpoints, duration):
     miles = [0.] * 5
     unknown = 0.
-    # Conservative segment exposure: worse endpoint owns the entire interval.
-    for a, b in zip(checkpoints, checkpoints[1:]):
-        length = b['mile'] - a['mile']
-        if a['risk']['level'] is None or b['risk']['level'] is None:
+    n = len(checkpoints)
+    # Voronoi/midpoint ownership: each checkpoint owns half the distance to each neighbor,
+    # so segment weights sum to total route distance without double-counting single points.
+    for i, cp in enumerate(checkpoints):
+        if n <= 1:
+            length = 0.
+        elif i == 0:
+            length = max(0., (checkpoints[1]['mile'] - cp['mile']) / 2)
+        elif i == n - 1:
+            length = max(0., (cp['mile'] - checkpoints[i - 1]['mile']) / 2)
+        else:
+            length = max(0., (checkpoints[i + 1]['mile'] - checkpoints[i - 1]['mile']) / 2)
+        level = cp['risk']['level']
+        if level is None:
             unknown += length
         else:
-            miles[max(a['risk']['level'], b['risk']['level'])] += length
+            miles[level] += length
     total = sum(miles) + unknown
     return {'risk_miles': dict(zip(LEVELS, miles)), 'unknown_miles': unknown,
             'average_risk': sum(i * n for i, n in enumerate(miles)) / total if total and not unknown else None,
@@ -43,4 +59,10 @@ def summarize(checkpoints, duration):
 
 def recommendation_key(route):
     s = route['summary']
-    return (s['risk_miles']['Severe'], s['risk_miles']['High'], s['average_risk'] if s['average_risk'] is not None else math.inf, s['duration_seconds'])
+    return (
+        s['risk_miles']['No Travel'],
+        s['risk_miles']['Severe'],
+        s['risk_miles']['High'],
+        s['average_risk'] if s['average_risk'] is not None else math.inf,
+        s['duration_seconds'],
+    )

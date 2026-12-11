@@ -38,7 +38,7 @@ python manage.py check
 | Risk | Worst of wind, rain and snow categories; exact strict load cutoffs |
 | Recommendation | Eligible routes ordered by Severe miles, High miles, distance-weighted average risk, travel time |
 | Map | All route geometries; selected route risk segments, interactive checkpoint popups, arrival times and comparison controls |
-| Corridor | Samples along all alternatives, with lateral samples about 10 miles north/south; 49 hourly risk frames prefetched for local playback |
+| Corridor | Samples along all alternatives (~30 longitudinal slices per route plus any escalated checkpoints) with perpendicular ±10 mi lateral lanes; 49 hourly frames prefetched for Risk, Wind, Rain, and Snow playback |
 | Failures | Explicit input/provider errors, unavailable weather marked Unknown, no fabricated routes or forecasts |
 
 ## Risk rules and ambiguity decisions
@@ -56,7 +56,7 @@ The PDF overlaps the exact rain/snow boundaries. This implementation gives a sha
 - Wind ≥55 mph: No Travel for any load.
 - Wind ≥45 mph and load >30,000 lb: No Travel.
 - Wind ≥35 mph and load >40,000 lb: at least Severe (the No Travel rule takes precedence).
-- A segment receives its worse endpoint category, conservatively allocating exposure along its whole length. The final partial segment is included.
+- Segment exposure uses Voronoi/midpoint ownership around each checkpoint so risk miles sum cleanly to total route distance without double-counting single points. The final partial segment is included.
 - Routes containing No Travel or Unknown miles cannot be recommended. If every route is excluded, the response has `recommended_id: null`.
 - Severity scores 0–4 weight average risk by distance, not checkpoint count. No Travel miles are not silently folded into Severe miles; they make the route ineligible first.
 
@@ -83,7 +83,7 @@ React + Leaflet
 
 `backend/routing/risk.py` is deterministic and framework independent. `providers.py` owns HTTP timeouts, caching and batches. `service.py` owns geometry, time alignment and orchestration. `views.py` handles the HTTP boundary. The frontend does not recalculate safety rules.
 
-Provider responses are cached for ten minutes (city searches for one day). Forecast requests use batches of 30 locations with at most three concurrent batches. Planning is bounded to 450 route checkpoints, plus a maximum of approximately 117 corridor samples. Long requests prompt the user to increase spacing. Playback performs no network requests. Leaflet uses its canvas renderer; the heatmap uses a single canvas.
+Provider responses are cached for ten minutes (city searches for one day). Forecast lookups deduplicate coordinates onto a 0.1° grid with per-cell caching and send parallel batches of up to 80 coordinates (max 6 workers). Planning supports up to 1,200 route checkpoints across the three options, plus perpendicular lateral corridor samples. Playback performs no network requests. Leaflet uses its canvas renderer with Voronoi-matched route segments; the heatmap renders an offscreen-buffered continuous corridor field.
 
 ## Deployment
 
@@ -91,7 +91,7 @@ Vercel is the preferred target; `vercel.json` uses native Django detection and b
 
 ## Verification
 
-At the first local verification pass, 65 backend tests and five frontend tests passed, the production frontend built, and Django's system check passed. A real Chicago–Detroit query returned three routes (approximately 281, 282 and 336 miles), complete checkpoint forecasts and 66 corridor samples. These are observations from one run, not hardcoded app data. A ready-to-enable GitHub Actions template is included at `docs/ci-workflow.yml`; move it to `.github/workflows/ci.yml` using GitHub’s editor or an authorization with workflow scope. The current CLI authorization can push application code but cannot create workflow files.
+Automated verification covers 68 backend pytest cases and 7 frontend Vitest tests, production Vite bundling, and `python manage.py check`. A ready-to-enable GitHub Actions template is included at `docs/ci-workflow.yml`; move it to `.github/workflows/ci.yml` using GitHub’s editor or an authorization with workflow scope. The current CLI authorization can push application code but cannot create workflow files.
 
 Browser verification covered the default trip, loading, recommendation and checkpoint table at mobile and desktop widths. See [verification notes](docs/VERIFICATION.md) for the latest evidence and deployment status.
 

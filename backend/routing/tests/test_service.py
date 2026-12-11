@@ -57,10 +57,37 @@ def test_plan_complete_contract(routes,weather):
     result=plan_trip(payload())
     assert result['recommended_id'] == 0
     assert len(result['corridor'][0]['levels']) == 49
+    assert len(result['corridor'][0]['winds']) == 49
+    assert len(result['corridor'][0]['rains']) == 49
+    assert len(result['corridor'][0]['snows']) == 49
     route=result['routes'][0]
     assert all(p['weather'] for p in route['checkpoints'])
     assert route['summary']['eligible']
     assert any('distinct' in w for w in result['warnings'])
+
+@patch('routing.providers.forecasts',side_effect=lambda p:dynamic_forecasts(p,36))
+@patch('routing.providers.routes',return_value=[raw_route()])
+def test_corridor_respects_load_weight_rules(routes,weather):
+    p=payload()
+    p['load']=45000
+    result=plan_trip(p)
+    # 36 mph wind with 45,000 lb must escalate both checkpoints AND corridor heatmap to Severe (level 3)
+    assert result['routes'][0]['checkpoints'][0]['risk']['level'] == 3
+    assert all(level == 3 for item in result['corridor'] for level in item['levels'])
+
+def test_provider_forecasts_deduplicates_nearby_grid_cells():
+    from django.core.cache import cache
+    cache.clear()
+    calls=[]
+    def fake_fetch(url, params, ttl=600):
+        lats=params['latitude'].split(',')
+        calls.append(len(lats))
+        return [{'hourly':{'time':[],'wind_speed_10m':[],'rain':[],'showers':[],'snowfall':[]}} for _ in lats]
+    with patch('routing.providers.fetch', side_effect=fake_fetch):
+        pts=[{'lat':41.851,'lon':-87.651},{'lat':41.852,'lon':-87.652},{'lat':42.331,'lon':-83.051}]
+        res=providers.forecasts(pts)
+        assert len(res) == 3
+        assert calls == [2]  # first two points share rounded cell (41.9, -87.7)
 
 @patch('routing.providers.forecasts',side_effect=lambda p:dynamic_forecasts(p,55))
 @patch('routing.providers.routes',return_value=[raw_route()])

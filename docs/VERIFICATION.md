@@ -2,8 +2,8 @@
 
 Local verification on 10 December 2026:
 
-- Backend: 65 deterministic pytest cases passed. Coverage includes every weather boundary, strict load cutoffs, missing values, invalid values, distance-weighted segment exposure, all recommendation tiebreakers, checkpoint interpolation, forecast alignment, snowfall conversion, request validation, CSRF rejection and API provider errors.
-- Frontend: five presentation tests passed, including hour rounding, preserving road geometry between checkpoint boundaries, Unknown color and local datetime formatting.
+- Backend: 68 deterministic pytest cases passed. Coverage includes every weather boundary, strict load cutoffs, missing values, invalid values, Voronoi midpoint segment exposure without double-counting, all recommendation tiebreakers, checkpoint interpolation, forecast alignment, snowfall conversion, grid-cell deduplication, load-aware corridor heatmap generation, request validation, CSRF rejection and API provider errors.
+- Frontend: 7 presentation tests passed, including hour rounding, preserving road geometry between checkpoint boundaries, Voronoi midpoint segment splitting, heatmap metric level mapping, Unknown color and local datetime formatting.
 - Production frontend: Vite build completed successfully (about 121 KB gzipped JS).
 - Django: system check passed.
 - Dependencies: npm audit reported zero known vulnerabilities after updating Vitest to its patched release.

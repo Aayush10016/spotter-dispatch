@@ -29,22 +29,31 @@ def test_worst_condition_and_missing():
 def point(mile,level):
     return {'mile':mile,'risk':{'level':level}}
 
-def test_distance_weighting_includes_remainder_and_worse_endpoint():
-    summary = summarize([point(0,0),point(25,2),point(50,3),point(52,0)],100)
-    assert summary['risk_miles']['High'] == 25
-    assert summary['risk_miles']['Severe'] == 27
-    assert sum(summary['risk_miles'].values()) == 52
-    assert summary['average_risk'] == pytest.approx((25*2+27*3)/52)
+def test_distance_weighting_uses_voronoi_midpoint_ownership():
+    # Points at 0 (Low), 25 (High), 50 (Severe), 52 (Low)
+    # Midpoints: [0, 12.5] -> 12.5 mi Low; [12.5, 37.5] -> 25.0 mi High; [37.5, 51.0] -> 13.5 mi Severe; [51.0, 52.0] -> 1.0 mi Low
+    summary = summarize([point(0, 0), point(25, 2), point(50, 3), point(52, 0)], 100)
+    assert summary['risk_miles']['Low'] == pytest.approx(13.5)
+    assert summary['risk_miles']['High'] == pytest.approx(25.0)
+    assert summary['risk_miles']['Severe'] == pytest.approx(13.5)
+    assert sum(summary['risk_miles'].values()) == pytest.approx(52.0)
+    assert summary['average_risk'] == pytest.approx((25 * 2 + 13.5 * 3) / 52)
+
+def test_single_bad_checkpoint_is_not_double_counted():
+    # Single Severe checkpoint at 10 mi (interval 10) must own 10.0 mi, not 20.0 mi
+    summary = summarize([point(0, 0), point(10, 3), point(20, 0), point(30, 0)], 100)
+    assert summary['risk_miles']['Severe'] == pytest.approx(10.0)
+    assert summary['risk_miles']['Low'] == pytest.approx(20.0)
 
 def test_no_travel_and_unknown_are_ineligible():
     assert not summarize([point(0,0),point(1,4)],100)['eligible']
     summary = summarize([point(0,None),point(2,0)],100)
-    assert summary['unknown_miles'] == 2
+    assert summary['unknown_miles'] == pytest.approx(1.0)
     assert summary['average_risk'] is None
     assert not summary['eligible']
 
 def test_lexicographic_recommendation_each_tiebreaker():
-    def route(severe,high,average,duration):
-        return {'summary':{'risk_miles':{'Severe':severe,'High':high},'average_risk':average,'duration_seconds':duration}}
-    routes = [route(1,0,0,1),route(0,2,0,1),route(0,1,2,1),route(0,1,1,200),route(0,1,1,100)]
-    assert sorted(routes,key=recommendation_key) == routes[::-1]
+    def route(no_travel, severe, high, average, duration):
+        return {'summary': {'risk_miles': {'No Travel': no_travel, 'Severe': severe, 'High': high}, 'average_risk': average, 'duration_seconds': duration}}
+    routes = [route(1, 0, 0, 0, 1), route(0, 1, 0, 0, 1), route(0, 0, 2, 0, 1), route(0, 0, 1, 2, 1), route(0, 0, 1, 1, 200), route(0, 0, 1, 1, 100)]
+    assert sorted(routes, key=recommendation_key) == routes[::-1]
